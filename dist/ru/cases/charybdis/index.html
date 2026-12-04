@@ -1,0 +1,89 @@
+<!DOCTYPE html><html lang="ru" class="bg-brand-dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/mlops-portfolio/favicon.svg"><title> | Александр Жданов</title><link rel="stylesheet" href="/mlops-portfolio/_astro/about.Y8m68jL1.css">
+<link rel="stylesheet" href="/mlops-portfolio/_astro/asl-specialist-models-benchmark.Dmqpju2A.css"></head> <body class="bg-brand-dark text-slate-200 antialiased font-mono flex flex-col min-h-screen selection:bg-brand-accent/30 selection:text-white"> <!-- Header --> <header class="border-b border-slate-800 bg-brand-dark/80 backdrop-blur sticky top-0 z-50"> <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between"> <div class="flex items-center space-x-3"> <span class="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span> <a href="/mlops-portfolio/ru/" class="text-sm font-bold tracking-tight hover:text-brand-accent transition-colors">
+ajdanoff // <span class="text-brand-accent">Инженер MLOps и ML-инфраструктуры</span> </a> </div> <div class="flex items-center space-x-6"> <nav class="hidden md:flex items-center space-x-5 text-xs font-semibold tracking-wide text-slate-400"> <a href="/mlops-portfolio/ru/#projects" class="hover:text-slate-100 transition-colors">/проекты</a> <a href="/mlops-portfolio/ru/notes" class="hover:text-brand-accent transition-colors">/заметки</a> <a href="/mlops-portfolio/ru/#services" class="hover:text-slate-100 transition-colors">/услуги</a> <a href="/mlops-portfolio/ru/about" class="hover:text-brand-accent transition-colors">/обо-мне</a> <a href="/mlops-portfolio/ru/arcade" class="hover:text-emerald-400 transition-colors">/arcade</a> <a href="https://github.com/ajdanoff" target="_blank" class="hover:text-brand-accent transition-colors">GitHub ↗</a> </nav> <!-- Language Switcher EN / RU --> <div class="hidden md:flex items-center bg-slate-900 border border-slate-800 rounded px-1.5 py-0.5 text-[11px] font-bold"> <a href="/mlops-portfolio/cases/charybdis/" class="px-1.5 py-0.5 rounded transition-colors text-slate-400 hover:text-white">
+EN
+</a> <span class="text-slate-700 mx-0.5">|</span> <a href="/mlops-portfolio/ru/cases/charybdis/" class="px-1.5 py-0.5 rounded transition-colors bg-brand-accent text-brand-dark">
+RU
+</a> </div> </div> </div> </header> <!-- Main Canvas --> <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-12"> <h1 id="charybdis-движок-пространственной-видеоаналитики-на-c17-и-p2p-vlm-lora">Charybdis: Движок пространственной видеоаналитики на C++17 и P2P VLM LoRA</h1>
+<h2 id="архитектурная-задача">Архитектурная задача</h2>
+<p>Системы видеоаналитики на периферийных узлах должны обрабатывать видеопоток с предсказуемой задержкой при ограниченных вычислительных ресурсах. Одновременно дообучение мультимодальных моделей (VLM) на полевой телеметрии часто требует централизованной выгрузки данных, создаёт высокую нагрузку на облачный трафик и приводит к существенному потреблению GPU- и оперативной памяти.</p>
+<p>Charybdis разделяет эти задачи на три изолированных контура:</p>
+<ol>
+<li>Детерминированное C++17-ядро пространственного восприятия.</li>
+<li>Асинхронный FastAPI Control Plane для оркестрации задач, регистрации узлов и управления кворумом.</li>
+<li>Децентрализованный runtime федеративного дообучения LoRA на базе Kubo IPFS и Kademlia DHT.</li>
+</ol>
+<h2 id="архитектура-системы">Архитектура системы</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span>[ Камера / видеопоток ]</span></span>
+<span class="line"><span>          │</span></span>
+<span class="line"><span>          ▼</span></span>
+<span class="line"><span>┌───────────────────────────────────────────────────┐</span></span>
+<span class="line"><span>│ charybdis-core — C++17 Perception Engine          │</span></span>
+<span class="line"><span>│                                                   │</span></span>
+<span class="line"><span>│ Захват → ONNX-инференс → Трекинг →                │</span></span>
+<span class="line"><span>│ BEV-гомография → Метрики трафика → Телеметрия     │</span></span>
+<span class="line"><span>└───────────────────────────────────────────────────┘</span></span>
+<span class="line"><span>          │</span></span>
+<span class="line"><span>          ▼  Покадровая телеметрия JSON / CSV</span></span>
+<span class="line"><span>┌───────────────────────────────────────────────────┐</span></span>
+<span class="line"><span>│ FastAPI Control Plane                             │</span></span>
+<span class="line"><span>│ PostgreSQL · Redis RQ · JWT · Ed25519             │</span></span>
+<span class="line"><span>└───────────────────────────────────────────────────┘</span></span>
+<span class="line"><span>          │</span></span>
+<span class="line"><span>          ▼  Раунды обучения, реестр узлов, состояние кворума</span></span>
+<span class="line"><span>┌───────────────────────────────────────────────────┐</span></span>
+<span class="line"><span>│ charybdis-node — Federated LoRA Runtime           │</span></span>
+<span class="line"><span>│ Kubo IPFS Sidecar · Kademlia DHT · bfloat16       │</span></span>
+<span class="line"><span>└───────────────────────────────────────────────────┘</span></span>
+<span class="line"><span></span></span></code></pre>
+<h2 id="ключевые-инженерные-компоненты">Ключевые инженерные компоненты</h2>
+<h3 id="1-детерминированное-cv-ядро--charybdis-core-c17">1. Детерминированное CV-ядро — <code>charybdis-core</code>, C++17</h3>
+<p><code>charybdis-core</code> — многопоточный C++17-конвейер, разделяющий захват кадров, нейросетевой инференс, трекинг объектов и формирование телеметрии. Этапы обмениваются данными через потокобезопасные ограниченные очереди (<code>BoundedQueue</code>) с явными лимитами памяти и политиками backpressure, что помогает избежать неконтролируемого накопления кадров при замедлении downstream-обработки.</p>
+<ul>
+<li><strong>Детекция и трекинг:</strong> инференс YOLOv8 в формате ONNX через OpenCV DNN и ассоциация детекций между кадрами с помощью ByteTrack.</li>
+<li><strong>Проективная геометрия:</strong> гомография переводит bounding boxes из плоскости изображения в метрические координаты дороги в Bird’s-Eye View (BEV).</li>
+<li><strong>Аналитика трафика:</strong> расчёт мгновенной скорости в км/ч, интенсивности транспортного потока и пересечений виртуальных линий либо контрольных зон.</li>
+<li><strong>Детерминированный replay:</strong> headless-воспроизведение записей с экспортом покадровой телеметрии в JSON или CSV для офлайн-проверки и анализа.</li>
+</ul>
+<h3 id="2-асинхронный-control-plane-и-оркестратор-кворума--fastapi-postgresql-redis-rq">2. Асинхронный Control Plane и оркестратор кворума — FastAPI, PostgreSQL, Redis RQ</h3>
+<p>Control Plane координирует приём видео, фоновые задачи и участие узлов в раундах децентрализованного обучения, не связывая realtime-конвейер восприятия с облачной инфраструктурой.</p>
+<ul>
+<li><strong>Управление задачами и реестр узлов:</strong> обработка видео в фоновых воркерах Redis RQ и регистрация P2P-воркеров.</li>
+<li><strong>Идентификация участников:</strong> выдача JWT access tokens и одноразовых enrollment-токенов, привязанных к криптографическому <code>peer_id</code> узла.</li>
+<li><strong>Криптографическая верификация:</strong> проверка Ed25519-подписей обновлений, присылаемых участниками, до их принятия.</li>
+<li><strong>Контроль кворума:</strong> <code>QuorumOrchestrator</code> оценивает активность пиров и доступность шардов перед переходом к следующему раунду обучения.</li>
+</ul>
+<h3 id="3-децентрализованный-p2pipfs-контур-обучения--charybdis-node-kubo-ipfs-kademlia-dht">3. Децентрализованный P2P/IPFS-контур обучения — <code>charybdis-node</code>, Kubo IPFS, Kademlia DHT</h3>
+<p>Федеративный runtime распределяет дообучение между узлами, сохраняя артефакты в контентно-адресуемом хранилище и публикуя метаданные раундов в DHT.</p>
+<ul>
+<li><strong>Kubo IPFS sidecar:</strong> работает в общем сетевом namespace с <code>ipfs/kubo</code> и взаимодействует с ним через локальный RPC-эндпоинт <code>127.0.0.1:5001/api/v0</code>.</li>
+<li><strong>Контентно-адресуемые артефакты:</strong> хранит шарды датасетов и LoRA-адаптеры в формате <code>.safetensors</code> по CIDv1, например <code>bafy...</code>.</li>
+<li><strong>Kademlia DHT:</strong> публикует и ищет метаданные раундов, а также информацию для discovery участников.</li>
+<li><strong>Экономная загрузка модели:</strong> базовая VLM/LLM загружается в bfloat16 только на время активных шагов обучения, после чего память освобождается.</li>
+<li><strong>Взвешенный FedAvg:</strong> LoRA-веса участников агрегируются в float32, после чего результат приводится обратно к исходному dtype.</li>
+</ul>
+<h2 id="валидация-и-quality-gates">Валидация и Quality Gates</h2>
+<table>
+<thead>
+<tr>
+<th>Слой</th>
+<th>Фреймворк</th>
+<th>Покрытие</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C++17 perception core</td>
+<td>CTest / GoogleTest</td>
+<td>Компиляция и тестирование в multi-stage Docker-сборке на Debian Trixie</td>
+</tr>
+<tr>
+<td>Control Plane и P2P runtime</td>
+<td>pytest</td>
+<td>54 автоматических unit-, API- и integration-теста</td>
+</tr>
+</tbody>
+</table>
+<p>Тесты покрывают JWT- и Ed25519-верификацию, схемы DHT, логику оценки кворума и тензорную математику взвешенного FedAvg.</p>
+<h2 id="практическая-ценность">Практическая ценность</h2>
+<p>Charybdis демонстрирует end-to-end подход к edge-перцепции и децентрализованной адаптации моделей: ограниченные очереди и backpressure защищают realtime-пайплайн, криптографическая идентификация и проверки кворума ограничивают участие в федеративных раундах, а контентная адресация IPFS делает шарды данных и LoRA-артефакты проверяемыми по CID.</p> </main> <!-- Footer --> <footer class="border-t border-slate-900 bg-brand-dark/40 text-[10px] text-slate-500 py-6 text-center tracking-wider"> <div class="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2"> <div>© 2026 АЛЕКСАНДР ЖДАНОВ // САНКТ-ПЕТЕРБУРГ</div> <div>BUILT WITH ASTRO ENGINE // PERFORMANCE RATIO: 100%</div> </div> </footer> </body></html>

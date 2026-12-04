@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="en" class="bg-brand-dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/mlops-portfolio/favicon.svg"><title> | Aleksandr Zhdanov</title><link rel="stylesheet" href="/mlops-portfolio/_astro/about.Y8m68jL1.css">
+<link rel="stylesheet" href="/mlops-portfolio/_astro/asl-specialist-models-benchmark.Dmqpju2A.css"></head> <body class="bg-brand-dark text-slate-200 antialiased font-mono flex flex-col min-h-screen selection:bg-brand-accent/30 selection:text-white"> <!-- Header --> <header class="border-b border-slate-800 bg-brand-dark/80 backdrop-blur sticky top-0 z-50"> <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between"> <div class="flex items-center space-x-3"> <span class="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span> <a href="/mlops-portfolio/" class="text-sm font-bold tracking-tight hover:text-brand-accent transition-colors">
+ajdanoff // <span class="text-brand-accent">MLOps &amp; Infrastructure Engineer</span> </a> </div> <div class="flex items-center space-x-6"> <nav class="hidden md:flex items-center space-x-5 text-xs font-semibold tracking-wide text-slate-400"> <a href="/mlops-portfolio/#projects" class="hover:text-slate-100 transition-colors">/projects</a> <a href="/mlops-portfolio/notes" class="hover:text-brand-accent transition-colors">/notes</a> <a href="/mlops-portfolio/#services" class="hover:text-slate-100 transition-colors">/services</a> <a href="/mlops-portfolio/about" class="hover:text-brand-accent transition-colors">/about</a> <a href="/mlops-portfolio/arcade" class="hover:text-emerald-400 transition-colors">/arcade</a> <a href="https://github.com/ajdanoff" target="_blank" class="hover:text-brand-accent transition-colors">GitHub ↗</a> </nav> <!-- Language Switcher EN / RU --> <div class="hidden md:flex items-center bg-slate-900 border border-slate-800 rounded px-1.5 py-0.5 text-[11px] font-bold"> <a href="/mlops-portfolio/cases/mcp-robot-welding/" class="px-1.5 py-0.5 rounded transition-colors bg-brand-accent text-brand-dark">
+EN
+</a> <span class="text-slate-700 mx-0.5">|</span> <a href="/mlops-portfolio/ru/cases/mcp-robot-welding/" class="px-1.5 py-0.5 rounded transition-colors text-slate-400 hover:text-white">
+RU
+</a> </div> </div> </div> </header> <!-- Main Canvas --> <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-12"> <h2 id="architectural-problem">Architectural Problem</h2>
+<p>Connecting Large Language Models directly to industrial robot controllers creates a severe safety hazard: an LLM hallucination in joint angles, tool orientation, or path sequencing can cause physical collisions with the workpiece or fixture table.</p>
+<p>To solve this, the system enforces a strict architectural boundary: <strong>the LLM acts strictly as a semantic intent parser</strong>, invoking typed <strong>Model Context Protocol (MCP v2)</strong> tools, while a deterministic kinematic and geometric validation engine acts as a mandatory <strong>Quality Gate</strong> before any controller code is compiled.</p>
+<hr>
+<h2 id="system-architecture">System Architecture</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span>User / LLM Agent (MCP Client)</span></span>
+<span class="line"><span>        │</span></span>
+<span class="line"><span>        ▼  (Model Context Protocol v2)</span></span>
+<span class="line"><span>MCP Server (Industrial-Robot-Welding-Simulator)</span></span>
+<span class="line"><span>        │</span></span>
+<span class="line"><span>        ├─► inspect_workpiece() / scene://workpiece/seams</span></span>
+<span class="line"><span>        │        └─► CAD metadata &#x26; available weld seams</span></span>
+<span class="line"><span>        │</span></span>
+<span class="line"><span>        ├─► plan_and_simulate_weld(seam_ids, weld_speed_mm_s)</span></span>
+<span class="line"><span>        │        ├─► Trajectory Planner (HOME -> APPROACH -> WELD -> RETRACT -> HOME)</span></span>
+<span class="line"><span>        │        ├─► 6-DoF Inverse Kinematics Solver (Geometric Jacobian + DLS)</span></span>
+<span class="line"><span>        │        ├─► Joint-Space Continuity Gate (anti-flip check &#x3C;= 120°)</span></span>
+<span class="line"><span>        │        └─► Dense AABB Link-Chain Collision Validator (20 samples/seam)</span></span>
+<span class="line"><span>        │</span></span>
+<span class="line"><span>        └─► export_robot_program(dialect="melfa" | "gcode")</span></span>
+<span class="line"><span>                 └─► Vendor-Specific Postprocessor (MELFA-BASIC / ISO G-code)</span></span>
+<span class="line"><span></span></span></code></pre>
+<hr>
+<h2 id="core-engineering-components">Core Engineering Components</h2>
+<h3 id="1-6-dof-kinematic-engine-se3--so3">1. 6-DoF Kinematic Engine (<code>SE(3)</code> / <code>SO(3)</code>)</h3>
+<ul>
+<li><strong>Forward Kinematics:</strong> Denavit–Hartenberg (DH) homogeneous transformation chain computing full frame poses from base to welding torch TCP.</li>
+<li><strong>Analytical Geometric Jacobian:</strong> Direct computation of linear ($J_{v,i} = z_i \times (p_{\text{tcp}} - p_i)$) and angular ($J_{\omega,i} = z_i$) velocity columns in the base frame.</li>
+<li><strong>Damped Least Squares IK (Levenberg–Marquardt):</strong> Multi-seed solver with logarithmic orientation error on $SO(3)$, wrist-singularity damping ($\lambda = 10^{-4}$), and minimum joint-jump selection (<code>&#x3C; 0.02 mm</code> position accuracy).</li>
+</ul>
+<h3 id="2-deterministic-safety--collision-gates">2. Deterministic Safety &#x26; Collision Gates</h3>
+<ul>
+<li><strong>Joint-Space Continuity Gate:</strong> Rejects trajectory candidates exhibiting sudden wrist flips (<code>MAX_JOINT_JUMP_DEGREES = 120°</code>).</li>
+<li><strong>Dense Path Verification:</strong> Discretizes every linear welding seam (<code>MOVL</code>) into 20 intermediate samples and checks all manipulator link segments against fixture and workpiece bounding volumes (<code>AABB</code>).</li>
+</ul>
+<h3 id="3-industrial-postprocessor">3. Industrial Postprocessor</h3>
+<ul>
+<li>Two-pass compiler translating validated intermediate waypoints into vendor-specific controller syntax (<strong>MELFA-BASIC</strong> with <code>MOVJ</code>/<code>MOVL</code>, <code>HOPEN</code>/<code>HCLOSE</code> arc control, or <strong>ISO G-code</strong>).</li>
+</ul>
+<hr>
+<h2 id="gpu--cuda-spatial-indexing-benchmark">GPU / CUDA Spatial Indexing Benchmark</h2>
+<p>To scale collision broadphase detection to complex CAD meshes with hundreds of thousands of primitives, a custom <strong>CUDA kernel</strong> was implemented to map 3D coordinates onto a 1D <strong>Z-order curve (30-bit Morton codes)</strong> using <strong>Structure of Arrays (SoA)</strong> layout for coalesced global memory transactions and a grid-stride loop.</p>
+<table>
+<thead>
+<tr>
+<th align="left">Metric / Configuration</th>
+<th align="left">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><strong>Scene Volume</strong></td>
+<td align="left"><code>1,000,000</code> 3D CAD primitives</td>
+</tr>
+<tr>
+<td align="left"><strong>CPU Baseline (Vectorized NumPy)</strong></td>
+<td align="left"><code>37.23 ms</code></td>
+</tr>
+<tr>
+<td align="left"><strong>GPU Execution (NVIDIA T4 CUDA Kernel)</strong></td>
+<td align="left"><code>0.201 ms</code></td>
+</tr>
+<tr>
+<td align="left"><strong>Net Kernel Speedup</strong></td>
+<td align="left"><strong>185.2x faster</strong> (<code>100%</code> bit-exact match)</td>
+</tr>
+</tbody>
+</table> </main> <!-- Footer --> <footer class="border-t border-slate-900 bg-brand-dark/40 text-[10px] text-slate-500 py-6 text-center tracking-wider"> <div class="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2"> <div>© 2026 ALEKSANDR ZHDANOV // ST. PETERSBURG</div> <div>BUILT WITH ASTRO ENGINE // PERFORMANCE RATIO: 100%</div> </div> </footer> </body></html>
